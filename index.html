@@ -174,6 +174,7 @@ input.full{border:0;background:transparent;width:100%;min-height:30px;font-size:
 .iarrow{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:6px;background:#0a84ff;color:#fff;padding:9px 15px;border-radius:99px;font-weight:600;font-size:14px;white-space:nowrap;box-shadow:0 8px 24px rgba(10,132,255,.45);animation:bob .9s ease-in-out infinite alternate}.iarrow svg{width:18px;height:18px}@keyframes bob{to{transform:translate(-50%,7px)}}
 .x{width:32px;height:32px;flex:none;border:0;border-radius:50%;background:var(--fill);color:var(--mute);font-size:18px;line-height:1}
 .upd{position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:15;max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px;background:var(--bar);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-radius:18px;padding:12px 12px 12px 16px;box-shadow:0 12px 32px rgba(0,0,0,.22),0 0 0 .5px var(--sep);animation:up .45s cubic-bezier(.2,.9,.25,1)}
+.abars{display:flex;align-items:flex-end;gap:2px;height:150px;padding:12px 12px 10px}.abars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:10px;color:var(--mute);gap:3px}.abars i{display:block;width:100%;max-width:18px;background:var(--tint);border-radius:4px;min-height:3px}.abars i.zero{background:var(--fill)}.tiles.t3>div:nth-child(n+4){box-shadow:inset 0 .5px 0 var(--sep),inset .5px 0 0 var(--sep)}.tiles.t3>div:nth-child(4){box-shadow:inset 0 .5px 0 var(--sep)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -254,8 +255,8 @@ function route(){const h=(location.hash||'').slice(1);
   const m=h.match(/^defi-([A-Z0-9]{6})$/i);
   if(m){const code=m[1].toUpperCase();history.replaceState(null,'','#defis');cur='defis';render();if(needInstallFirst()&&!S.defis.some(d=>d.code===code))installSheet(code);else joinFlow(code);return}
   if(h==='installer'){history.replaceState(null,'','#jouer');cur='jouer';render();setTimeout(()=>installSheet(),200);return}
-  cur=TABS.some(t=>t[0]===h)?h:'jouer';render()}
-function render(){const v={jouer:vJouer,defis:vDefis,musee:vMusee,progres:vProgres}[cur];$('#main').innerHTML=v();$('#ntitle').textContent=TABS.find(t=>t[0]===cur)[1];
+  cur=h==='admin'?'admin':TABS.some(t=>t[0]===h)?h:'jouer';render()}
+function render(){const v={jouer:vJouer,defis:vDefis,musee:vMusee,progres:vProgres,admin:vAdmin}[cur];$('#main').innerHTML=v();$('#ntitle').textContent=cur==='admin'?'Statistiques':TABS.find(t=>t[0]===cur)[1];
   $('#tabs').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}" ${k===cur?'aria-current="page"':''}>${ICON[k]}${l}</a>`).join('');onScroll()}
 function onScroll(){$('#nav').classList.toggle('sc',scrollY>36)}
 addEventListener('scroll',onScroll,{passive:true});
@@ -315,7 +316,7 @@ function finish(abandon){const z=QZ,n=z.qs.length;clearInterval(z.tm);
   if(z.res.length)S.history.unshift(g);S.history=S.history.slice(0,400);
   if(z.ctx.daily)S.daily[today()]={score:z.score,ok:z.ok};
   let dd=null;if(z.ctx.defi){dd=S.defis.find(d=>d.code===z.ctx.defi);if(dd&&!dd.my){dd.my={score:z.score,time:Math.round(z.tot),ok:z.ok,n}}}
-  save();pushAll();
+  save();pushAll();usageKick();
   if(abandon){closeQuiz();return}
   const pct=z.ok/n,title=pct===1?'Sans faute !':pct>=.8?'Œil de connaisseur':pct>=.6?'Belle visite':pct>=.4?'Bon début':'À revoir au musée';
   const best=Math.max(0,...S.history.filter(h=>h!==g&&h.n===n&&!!h.chrono===z.chrono&&h.lvl===z.cfg.lvl).map(h=>h.score));
@@ -350,7 +351,7 @@ function vProgres(){const H=S.history.filter(h=>!h.ab),N=H.length;
   <p class="sec">Réussite par type de question</p><div class="group">${byT.map(t=>`<div class="cell"><span style="width:150px;font-size:15px">${TYPES[t.k]}</span><span class="sp meter"><i style="width:${t.p*100}%"></i></span><b class="num" style="width:48px;text-align:right">${t.n?Math.round(t.p*100)+'%':'—'}</b></div>`).join('')}</div>
   ${mvl.length?`<p class="sec">Par mouvement</p><div class="group">${mvl.slice(0,12).map(m=>`<div class="cell"><span style="width:150px;font-size:15px">${esc(m.m)}</span><span class="sp meter"><i style="width:${m.p*100}%;background:${m.p>=.7?'var(--ok)':m.p<.4?'var(--bad)':'var(--tint)'}"></i></span><b class="num" style="width:48px;text-align:right">${Math.round(m.p*100)}%</b></div>`).join('')}</div>`:''}
   </div><div><p class="sec">Historique</p><div class="group">${H.slice(0,40).map(h=>{const d=h.defi&&S.defis.find(x=>x.code===h.defi);return `<div class="cell"><span class="sp">${h.daily?'Quiz du jour':d?'Défi « '+esc(d.name)+' »':'Partie '+LV[h.lvl].toLowerCase()}${h.chrono?' · chrono':''}<span class="sub">${new Date(h.ts).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})} · ${h.ok}/${h.n} · ${fmtT(h.time)}</span></span><b class="num serif" style="font-size:20px;color:var(--tint)">${h.score}</b></div>`}).join('')}</div>
-  <p class="sec">Données</p><div class="group"><label class="cell"><span class="sp">Pseudo pour les défis</span><input class="rin" data-act="pseudo" value="${esc(S.pseudo||'')}" placeholder="Ton pseudo" maxlength="24"></label>${isStandalone()?'':`<button class="cell" data-act="install"><span class="sp">Installer l’app sur l’écran d’accueil</span><span class="chev"></span></button>`}<button class="cell" data-act="reset" style="color:var(--bad)">Effacer mes scores et ma collection</button></div>
+  <p class="sec">Données</p><div class="group"><label class="cell"><span class="sp">Pseudo pour les défis</span><input class="rin" data-act="pseudo" value="${esc(S.pseudo||'')}" placeholder="Ton pseudo" maxlength="24"></label>${isStandalone()?'':`<button class="cell" data-act="install"><span class="sp">Installer l’app sur l’écran d’accueil</span><span class="chev"></span></button>`}<label class="cell"><span class="sp">Statistiques anonymes<span class="sub">Aide à améliorer l’app : nombre de parties, réussite, plateforme. Aucune donnée personnelle.</span></span><input type="checkbox" class="switch" data-act="stats" ${S.noStats?'':'checked'}></label><button class="cell" data-act="reset" style="color:var(--bad)">Effacer mes scores et ma collection</button></div>
   </div></div>`}
 /* ---------- défis (Firebase) ---------- */
 let fbP=null,liveUnsub=null,draft=null;
@@ -435,7 +436,7 @@ const ici=s=>`<span class="ici">${s}</span>`;
 const istep=(n,t,d)=>`<div class="istep"><span class="idx">${n}</span><div><b>${t}</b><span class="sub">${d}</span></div></div>`;
 function installInit(){addEventListener('beforeinstallprompt',e=>{e.preventDefault();BIP=e;if(cur==='jouer'&&$('#sheet').hidden&&!QZ)render()});addEventListener('appinstalled',()=>{BIP=null;closeSheet();render();toast("Quizz'Art est installée !")});
   if(isStandalone()||!isMobile())return;let seen=false;try{seen=sessionStorage.getItem('qa-inst')==='1'}catch(e){}
-  if(!seen&&!/^#(defi-|installer)/i.test(location.hash))setTimeout(()=>{if($('#sheet').hidden&&!QZ){try{sessionStorage.setItem('qa-inst','1')}catch(e){}installSheet()}},1500)}
+  if(!seen&&!/^#(defi-|installer|admin)/i.test(location.hash))setTimeout(()=>{if($('#sheet').hidden&&!QZ){try{sessionStorage.setItem('qa-inst','1')}catch(e){}installSheet()}},1500)}
 function installBanner(){if(isStandalone())return '';let off=0;try{off=+localStorage.getItem('qa-inst-off')||0}catch(e){}if(Date.now()-off<7*864e5)return '';
   return `<div class="group" style="margin-bottom:14px"><div class="cell"><span class="gic">${ADDI}</span><span class="sp"><b style="font-weight:600">Installe Quizz’Art</b><span class="sub">Sur ton écran d’accueil, en plein écran.</span></span><button class="btn" data-act="install" style="min-height:38px;padding:0 14px">Installer</button><button class="x" data-act="instx" aria-label="Plus tard">×</button></div></div>`}
 function installSheet(code){if(isStandalone()){toast("Quizz'Art est déjà installée");return}const url=appUrl();let body='';
@@ -453,6 +454,50 @@ async function copyTxt(t,msg){try{await navigator.clipboard.writeText(t);toast(m
 let VER0=null;
 async function verHash(){const r=await fetch('index.html?v='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const t=await r.text(),h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(h)].slice(0,10).map(b=>b.toString(16).padStart(2,'0')).join('')}
 async function checkUpdate(){if(!(location.protocol==='https:'||location.hostname==='localhost')||!window.crypto||!crypto.subtle||QZ)return;try{const h=await verHash();if(!VER0){VER0=h;return}if(h!==VER0&&!$('#upd')){const d=document.createElement('div');d.id='upd';d.className='upd';d.innerHTML='<span class="sp"><b>Nouvelle version disponible</b><span class="sub">Recharge pour profiter des nouveautés.</span></span><button class="btn" data-act="reload" style="min-height:40px;padding:0 16px">Recharger</button><button class="x" data-act="updx" aria-label="Plus tard">×</button>';document.body.appendChild(d)}}catch(e){}}
+/* ---------- statistiques d'usage (anonymes) ---------- */
+let usageT=null;
+const osName=()=>isIOS()?'iOS':isAndroid()?'Android':'Ordinateur';
+function usageOpen(){const t=today(),U=S.usage=S.usage||{first:t,days:{},opens:0};U.days=U.days||{};U.opens=(U.opens||0)+1;U.days[t]=(U.days[t]||0)+1;const lim=dk(addD(new Date(),-120));Object.keys(U.days).forEach(k=>{if(k<lim)delete U.days[k]});save();setTimeout(reportUsage,4000)}
+function usageKick(){clearTimeout(usageT);usageT=setTimeout(reportUsage,5000)}
+function usageDoc(uid){const U=S.usage||{},H=S.history.filter(h=>!h.ab),act={},lvl={1:0,2:0,3:0},miss={},types={};let q=0,ok=0,ch=0,dl=0,df=0;const lim=dk(new Date(new Date().getFullYear(),new Date().getMonth()-11,1)).slice(0,7);
+  H.forEach(h=>{const m=h.d.slice(0,7),a=act[m]=act[m]||{g:0,q:0,ok:0};a.g++;a.q+=h.n;a.ok+=h.ok;q+=h.n;ok+=h.ok;lvl[h.lvl]=(lvl[h.lvl]||0)+1;if(h.chrono)ch++;if(h.daily)dl++;if(h.defi)df++;(h.r||[]).forEach(x=>{const t=types[x[0]]=types[x[0]]||[0,0];t[0]++;t[1]+=x[1];if(!x[1]&&x[2]>=0)miss[x[2]]=(miss[x[2]]||0)+1})});
+  Object.keys(act).forEach(m=>{if(m<lim)delete act[m]});const topMiss={};Object.entries(miss).sort((a,b)=>b[1]-a[1]).slice(0,15).forEach(([k,v])=>topMiss[k]=v);
+  return{first:U.first||today(),last:today(),opens:U.opens||0,days:U.days||{},ver:(VER0||'').slice(0,7),os:osName(),standalone:isStandalone(),games:H.length,q,ok,lvl,chrono:ch,daily:dl,defiGames:df,types,act,miss:topMiss,seen:Object.keys(S.seen).length,defis:S.defis.length,created:S.defis.filter(d=>d.mine).length,updatedAt:Date.now()}}
+async function reportUsage(){if(S.noStats||!S.usage||cur==='admin')return;try{const {uid,fs}=await fb();await fs.collection('qa_usage').doc(uid).set(usageDoc(uid))}catch(e){}}
+let ADM=null;
+async function admApp(){await fb();const app=firebase.apps.find(a=>a.name==='admin')||firebase.initializeApp(FB_CONFIG,'admin'),auth=app.auth();const u=await new Promise(r=>{const off=auth.onAuthStateChanged(x=>{off();r(x)})});return{app,auth,u}}
+function vAdmin(){setTimeout(admInit,50);return lt('Statistiques',"Tableau de bord privé de Quizz'Art · données anonymes")+'<div id="adm"><div class="group"><div class="empty"><p>Chargement…</p></div></div></div>'}
+async function admInit(){const el=$('#adm');if(!el)return;try{const {app,auth,u}=await admApp();ADM={app,auth};
+  if(!u||u.isAnonymous){el.innerHTML='<div class="group"><div class="empty"><div style="font-size:44px">🔒</div><h2>Accès réservé</h2><p>Connecte-toi avec le compte Google propriétaire de l’app pour voir les statistiques.</p><button class="btn" data-act="admlogin">Se connecter avec Google</button></div></div>';return}
+  el.innerHTML='<div class="group"><div class="empty"><p>Lecture des statistiques…</p></div></div>';
+  try{await admLoad()}catch(e){if(String(e&&e.code).includes('permission')){el.innerHTML='<div class="group"><div class="empty"><h2>Accès pas encore activé</h2><p>Envoie cet identifiant à Claude pour autoriser ce compte :</p><p class="num" style="user-select:all;font-weight:700;color:var(--ink);word-break:break-all">'+esc(u.uid)+'</p><button class="btn t" data-act="admout">Changer de compte</button></div></div>';return}throw e}}
+  catch(e){el.innerHTML='<div class="group"><div class="empty"><p>Impossible de charger les statistiques ('+esc(e&&e.code||e&&e.message||'erreur')+').</p><button class="btn t" data-act="admrefresh">Réessayer</button></div></div>'}}
+async function admLogin(){try{const {auth}=ADM||await admApp();const p=new firebase.auth.GoogleAuthProvider();try{await auth.signInWithPopup(p)}catch(e){if(/popup|operation-not-supported/.test(e&&e.code||''))await auth.signInWithRedirect(p);else throw e}admInit()}catch(e){toast('Connexion impossible : '+(e&&e.code||'erreur'))}}
+async function admLoad(){const fs=ADM.app.firestore();const us=(await fs.collection('qa_usage').get()).docs.map(d=>({id:d.id,...d.data()}));const ds=(await fs.collection('qa_defis').get()).docs.map(d=>({id:d.id,...d.data()}));
+  await Promise.all(ds.map(async d=>{try{const p=await fs.collection('qa_defis').doc(d.id).collection('players').get();d.n=p.size;d.played=p.docs.filter(x=>x.data().played).length}catch(e){d.n=0;d.played=0}}));$('#adm').innerHTML=admRender(us,ds)}
+function admRender(us,ds){const N=x=>+x||0,T=today(),d7=dk(addD(new Date(),-6)),d30=dk(addD(new Date(),-29));
+  const act=(a,b)=>us.filter(u=>Object.keys(u.days||{}).some(k=>k>=a&&k<=b)).length;
+  const days=[...Array(30)].map((_,i)=>{const k=dk(addD(new Date(),i-29));return{k,n:us.filter(u=>u.days&&u.days[k]).length}}),mx=Math.max(1,...days.map(x=>x.n));
+  const sum=k=>us.reduce((t,u)=>t+N(u[k]),0),G=sum('games'),Q=sum('q'),OK=sum('ok');
+  const tiles=[['Appareils',us.length],['Actifs aujourd’hui',act(T,T)],['Actifs 7 j',act(d7,T)],['Actifs 30 j',act(d30,T)],['Nouveaux 7 j',us.filter(u=>String(u.first||'')>=d7).length],['Écran d’accueil',us.length?Math.round(us.filter(u=>u.standalone).length/us.length*100)+' %':'—']];
+  const months=[...Array(6)].map((_,i)=>{const m=dk(new Date(new Date().getFullYear(),new Date().getMonth()-5+i,1)).slice(0,7),z={m,g:0,q:0,ok:0};us.forEach(u=>{const a=u.act&&u.act[m];if(a){z.g+=N(a.g);z.q+=N(a.q);z.ok+=N(a.ok)}});return z});
+  const lv={1:0,2:0,3:0};us.forEach(u=>{[1,2,3].forEach(l=>lv[l]+=N(u.lvl&&u.lvl[l]))});const lvT=Math.max(1,lv[1]+lv[2]+lv[3]);
+  const ty={};us.forEach(u=>Object.entries(u.types||{}).forEach(([k,v])=>{const o=ty[k]=ty[k]||[0,0];o[0]+=N(v[0]);o[1]+=N(v[1])}));
+  const miss={};us.forEach(u=>Object.entries(u.miss||{}).forEach(([k,v])=>miss[k]=(miss[k]||0)+N(v)));const ml=Object.entries(miss).filter(([k])=>W[+k]).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const bar=(p,c)=>`<span class="sp meter"><i style="width:${Math.round(p*100)}%${c?';background:'+c:''}"></i></span>`;
+  const share=key=>{const m={};us.forEach(u=>{const k=String(u[key]||'?');m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>`<div class="cell"><span style="width:110px" class="num">${esc(k)}</span>${bar(n/us.length)}<b class="num" style="width:40px;text-align:right">${n}</b></div>`).join('')};
+  const st=d=>String(d.end)<T?'terminé':String(d.start)>T?'à venir':'en cours';
+  return `<div class="group tiles t3">${tiles.map(t=>`<div><b class="num">${t[1]}</b><span>${t[0]}</span></div>`).join('')}</div>
+  <p class="sec">Appareils actifs par jour · 30 jours</p><div class="group"><div class="abars">${days.map((x,i)=>`<div title="${x.k} : ${x.n} appareil(s)"><span class="num">${x.n||''}</span><i class="${x.n?'':'zero'}" style="height:${x.n/mx*80}%"></i>${i%5===4?x.k.slice(8)+'/'+x.k.slice(5,7):''}</div>`).join('')}</div></div>
+  <div class="cols"><div><p class="sec">Parties · tous les joueurs</p><div class="group tiles"><div><b class="num">${G}</b><span>parties</span></div><div><b class="num">${Q}</b><span>questions</span></div><div><b class="num">${Q?Math.round(OK/Q*100)+'%':'—'}</b><span>bonnes réponses</span></div></div>
+  <div class="group" style="margin-top:12px"><div class="cell"><span class="sp">Quiz du jour</span><b class="num">${sum('daily')}</b></div><div class="cell"><span class="sp">Parties contre la montre</span><b class="num">${sum('chrono')}</b></div><div class="cell"><span class="sp">Parties de défi</span><b class="num">${sum('defiGames')}</b></div><div class="cell"><span class="sp">Œuvres découvertes (moyenne)</span><b class="num">${us.length?Math.round(sum('seen')/us.length):0} / ${W.length}</b></div></div>
+  <div class="group" style="margin-top:12px"><div class="cell"><b class="sp">Mois</b><b style="width:64px;text-align:right">Parties</b><b style="width:84px;text-align:right">Questions</b><b style="width:64px;text-align:right">Réussite</b></div>${months.map(z=>`<div class="cell num"><span class="sp">${esc(pd(z.m+'-01').toLocaleDateString('fr-FR',{month:'short',year:'2-digit'}))}</span><span style="width:64px;text-align:right">${z.g}</span><span style="width:84px;text-align:right">${z.q}</span><span style="width:64px;text-align:right">${z.q?Math.round(z.ok/z.q*100)+'%':'—'}</span></div>`).join('')}</div>
+  <p class="sec">Niveau choisi</p><div class="group">${[1,2,3].map(l=>`<div class="cell"><span style="width:110px">${LV[l]}</span>${bar(lv[l]/lvT)}<b class="num" style="width:40px;text-align:right">${lv[l]}</b></div>`).join('')}</div>
+  <p class="sec">Réussite par type de question</p><div class="group">${TYPEK.map(k=>{const o=ty[k]||[0,0];return `<div class="cell"><span style="width:150px;font-size:15px">${TYPES[k]}</span>${bar(o[0]?o[1]/o[0]:0)}<b class="num" style="width:48px;text-align:right">${o[0]?Math.round(o[1]/o[0]*100)+'%':'—'}</b></div>`}).join('')}</div>
+  </div><div><p class="sec">Tableaux les plus ratés</p><div class="group">${ml.map(([k,n])=>{const w=W[+k];return `<div class="cell"><img src="${IMG(w.f,120)}" alt="" style="width:40px;height:40px;border-radius:5px;object-fit:cover;flex:none"><span class="sp">${esc(w.t)}<span class="sub">${esc(w.a)} · ${LV[w.l]}</span></span><b class="num">${n}</b></div>`}).join('')||'<div class="cell">Pas encore assez de parties.</div>'}</div>
+  <p class="sec">Défis · ${ds.length} créé${ds.length>1?'s':''} · ${ds.filter(d=>st(d)==='en cours').length} en cours</p><div class="group">${ds.sort((a,b)=>N(b.createdAt)-N(a.createdAt)).slice(0,30).map(d=>`<div class="cell"><span class="sp">${esc(String(d.name||'Défi').slice(0,60))}<span class="sub">${esc((DT[d.type]||{}).n||d.type)} · ${esc(String(d.start||''))} → ${esc(String(d.end||''))} · ${st(d)}${d.ownerName?' · par '+esc(String(d.ownerName).slice(0,24)):''}</span></span><b class="num">${N(d.played)}/${N(d.n)}</b></div>`).join('')||'<div class="cell">Aucun défi pour l’instant.</div>'}</div>
+  <p class="sec">Plateformes</p><div class="group">${share('os')||'<div class="cell">—</div>'}</div><p class="sec">Versions de l’app (dernière vue)</p><div class="group">${share('ver')||'<div class="cell">—</div>'}</div>
+  <div class="row" style="margin-top:16px"><button class="btn t sp" data-act="admrefresh">Actualiser</button><button class="btn t sp" data-act="admout" style="color:var(--mute)">Se déconnecter</button></div></div></div>`}
 /* ---------- actions ---------- */
 function setS(k,v){S.set[k]=v;save();render()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t){if(e.target.id==='sheet')closeSheet();return}const a=t.dataset.act,v=t.dataset.v;
@@ -496,18 +541,22 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
   else if(a==='copycode')copyTxt(t.dataset.code,'Code copié');
   else if(a==='joinhere'){const c=t.dataset.code;closeSheet();joinFlow(c)}
   else if(a==='reload')location.reload();
+  else if(a==='admlogin')admLogin();
+  else if(a==='admrefresh')admInit();
+  else if(a==='admout'){if(ADM)ADM.auth.signOut().then(admInit)}
   else if(a==='updx')t.closest('.upd').remove();
   else if(a==='reset')actionSheet('Tout effacer ?','Scores, historique et collection de cet appareil seront supprimés. Tes défis restent.',[{label:'Effacer',d:1,fn:()=>{S.history=[];S.seen={};S.daily={};save();render();toast('Données effacées')}}]);
 });
 document.addEventListener('change',e=>{const t=e.target,a=t.dataset&&t.dataset.act;if(!a)return;
   if(a==='setchrono')setS('chrono',t.checked);
+  else if(a==='stats'){S.noStats=!t.checked;save();if(S.noStats){fb().then(({uid,fs})=>fs.collection('qa_usage').doc(uid).delete()).catch(()=>{});toast('Statistiques désactivées')}else{reportUsage();toast('Merci !')}}
   else if(a==='pseudo'){S.pseudo=t.value.trim().slice(0,24);save();S.defis.forEach(d=>d.pushed=null);pushAll();toast('Pseudo enregistré')}
   else if(a==='dstart'){draft.name=$('#dname').value;draft.start=t.value;if(draft.end<draft.start)draft.end=draft.start;drawNew()}
   else if(a==='dend'){draft.name=$('#dname').value;draft.end=t.value;drawNew()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet();if(QZ&&$('#sheet').hidden){const k='abcd1234'.indexOf(e.key.toLowerCase());if(QZ.ans==null&&k>=0)answer(k%4);else if(QZ.ans!=null&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const b=$('[data-act=next]')||$('[data-act=qclose]');if(b)b.click()}}});
 addEventListener('hashchange',route);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-route();installInit();setTimeout(pushAll,2500);setTimeout(refreshDefis,3000);setTimeout(checkUpdate,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();refreshDefis()}});
+usageOpen();route();installInit();setTimeout(pushAll,2500);setTimeout(refreshDefis,3000);setTimeout(checkUpdate,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkUpdate();refreshDefis()}});
 window.__qa={genQuiz,W,CQ,S:()=>S};
 }
 </script>
